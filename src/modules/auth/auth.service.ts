@@ -256,7 +256,13 @@ export class AuthService {
   }> {
     const requireNonce = this.nonceRequired();
     if (dto.provider === "google") {
-      const payload = await this.verifyGoogleIdToken(dto.idToken, dto.nonce, requireNonce);
+      // Native Android Google Sign-In (Credential Manager / Play Services) does
+      // NOT emit a nonce, so presence cannot be required for Google without
+      // breaking Android logins. Replay defense is preserved where available:
+      // when a nonce IS supplied (iOS/web AuthSession flow), the match check in
+      // verifyGoogleIdToken still enforces it. Apple keeps full nonce
+      // enforcement (requireNonce) below.
+      const payload = await this.verifyGoogleIdToken(dto.idToken, dto.nonce, false);
       await this.consumeSocialNonce(dto.provider, dto.nonce, payload.exp);
       return {
         subject: payload.sub,
