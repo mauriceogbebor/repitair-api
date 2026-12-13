@@ -1845,14 +1845,14 @@ export class MusicService implements OnModuleInit, OnModuleDestroy {
     const token = this.generateAppleMusicJwt();
     if (!token) return [];
 
-    try {
+    const runSearch = (sf: string) => {
       const params = new URLSearchParams({
         limit: "10",
         term: query,
         types: "songs",
       });
-      const response = await this.resilientFetch(
-        `https://api.music.apple.com/v1/catalog/${storefront}/search?${params.toString()}`,
+      return this.resilientFetch(
+        `https://api.music.apple.com/v1/catalog/${sf}/search?${params.toString()}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -1861,9 +1861,20 @@ export class MusicService implements OnModuleInit, OnModuleDestroy {
         {
           operation: "apple-search",
           provider: "apple-music",
-          requestId: "apple-search",
+          requestId: `apple-search:${sf}`,
         },
       );
+    };
+
+    try {
+      const normalized = (storefront || "us").trim().toLowerCase() || "us";
+      let response = await runSearch(normalized);
+      // The requested storefront may not be a valid Apple Music storefront for
+      // this catalog (unsupported country / bad code). Fall back to US so the
+      // user still gets results rather than a silent empty list.
+      if (!response.ok && normalized !== "us") {
+        response = await runSearch("us");
+      }
 
       if (!response.ok) return [];
 
